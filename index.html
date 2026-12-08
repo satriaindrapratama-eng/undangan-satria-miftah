@@ -266,18 +266,21 @@ document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{const tx
   try{await navigator.clipboard.writeText(txt)}catch(e){const t=document.createElement('textarea');t.value=txt;document.body.appendChild(t);t.select();try{document.execCommand('copy')}catch(_){}t.remove()}
   toast('Nomor rekening berhasil disalin!')});
 
-// Guestbook
-let wishes=[{n:'Rina & Keluarga',s:'Hadir',m:'Selamat menempuh hidup baru! Semoga sakinah, mawaddah, warahmah.'},{n:'Budi Santoso',s:'Hadir',m:'Barakallahu lakuma, bahagia selalu untuk kalian berdua.'}];
-try{const s=JSON.parse(localStorage.getItem('wishes')||'null');if(Array.isArray(s))wishes=s}catch(e){}
+// Guestbook (data tersimpan di Google Sheets)
+const SHEET_URL='https://script.google.com/macros/s/AKfycbzzx5XRE3cCINrVPBx8YrFUxvo54Q4XMmmYaHRdthDTQ4GUZvR9YTnWuJW3uLSlrtjOOQ/exec';
+const fmt=(st,g)=>st+(st==='Hadir'&&+g>1?' ('+g+' orang)':'');
+let wishes=[];
 function render(){const f=$('#feed');f.innerHTML='';wishes.forEach(w=>{const d=document.createElement('div');d.className='card';d.style.padding='1rem';d.style.color='var(--ink)';
   const h=document.createElement('p');h.className='font-semibold text-sm';h.textContent=w.n;const b=document.createElement('span');b.className='text-xs gold ml-2';b.textContent='• '+w.s;h.appendChild(b);
   const p=document.createElement('p');p.className='text-sm mt-1 text-[var(--mut)]';p.textContent=w.m;d.append(h,p);f.appendChild(d)})}
 render();
+if(SHEET_URL){fetch(SHEET_URL).then(r=>r.json()).then(d=>{if(Array.isArray(d)){wishes=d;render()}}).catch(()=>{})}
 $('#send').onclick=()=>{const n=$('#fn').value.trim(),m=$('#fm').value.trim();if(!n||!m)return toast('Nama dan ucapan wajib diisi');
-  wishes.unshift({n,s:$('#fs').value+(+$('#fg').value>1?' ('+$('#fg').value+' orang)':''),m});
-  try{localStorage.setItem('wishes',JSON.stringify(wishes))}catch(e){}
-  render();$('#fm').value='';toast('Terima kasih atas ucapannya!');
-  if(WA_NUMBER){const t=`Assalamu’alaikum, saya ${n}.\nKonfirmasi kehadiran: ${$('#fs').value}${+$('#fg').value>1?' ('+$('#fg').value+' orang)':''}.\nUcapan: ${m}`;window.open('https://wa.me/'+WA_NUMBER+'?text='+encodeURIComponent(t),'_blank')}};
+  const st=$('#fs').value,g=st==='Hadir'?(+$('#fg').value||1):0,btn=$('#send');
+  wishes.unshift({n,s:fmt(st,g),m});render();
+  if(SHEET_URL){btn.disabled=true;fetch(SHEET_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({nama:n,status:st,jumlah:g,ucapan:m})}).then(()=>toast('Terima kasih atas ucapannya!')).catch(()=>toast('Gagal mengirim, coba lagi')).finally(()=>{btn.disabled=false})}else toast('Terima kasih atas ucapannya!');
+  $('#fm').value='';
+  if(WA_NUMBER){const t=`Assalamu’alaikum, saya ${n}.\nKonfirmasi kehadiran: ${fmt(st,g)}.\nUcapan: ${m}`;window.open('https://wa.me/'+WA_NUMBER+'?text='+encodeURIComponent(t),'_blank')}};
 
 // Ornamen bunga di semua section
 document.querySelectorAll('section:not(#cover):not(.qsec),footer').forEach(s=>{s.classList.add('orn');const m=(c,st)=>`<i class="fl ${c}" style="${st}"></i>`;s.insertAdjacentHTML('afterbegin',m('fa','left:0;top:0;width:84px')+m('fb','right:0;bottom:0;width:100px'))});
